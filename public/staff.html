@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CanteenX Staff</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="images/favicon.ico" type="image/x-icon">
+</head>
+<body>
+  <header>
+    <div class="header-bar">
+      <div>
+        <h1>CanteenX Staff</h1>
+        <p id="info">Loading orders…</p>
+      </div>
+      <div class="header-actions">
+        <a href="past-orders.html" class="btn-accent">Past Orders & Revenue</a>
+        <button type="button" id="staffLogoutBtn" class="btn-outline" hidden>Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="staff-container">
+    <form id="login" class="card staff-login" hidden>
+      <h2>Staff Login</h2>
+      <label for="password">Password</label>
+      <div class="pass">
+        <input type="password" id="password" required>
+        <button type="button" id="eye" aria-label="Show password" aria-pressed="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+      <button type="submit">Log in</button>
+    </form>
+
+    <div id="staffContent" hidden>
+      <p id="staffError" class="staff-error" role="alert" hidden></p>
+
+      <div class="staff-stats">
+        <div class="card stat-card"><p>Active Orders</p><h2 id="activeCount">0</h2></div>
+        <div class="card stat-card"><p>Ready for Pickup</p><h2 id="readyCount">0</h2></div>
+      </div>
+
+      <div class="staff-dashboard">
+        <section class="card staff-section">
+          <div class="section-heading">
+            <div><h2>Food Availability</h2><p>Manage today's available food items.</p></div>
+            <span class="section-tag">MENU CONTROL</span>
+          </div>
+          <div id="availabilityList" class="availability-list"></div>
+        </section>
+
+        <section class="card staff-section">
+          <div class="section-heading">
+            <div><h2>Order Management</h2><p>Accept, prepare and verify pickup PIN.</p></div>
+            <span class="section-tag">LIVE ORDERS</span>
+          </div>
+          <ul id="orders" class="order-list"></ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const API = location.port === '3000' || (!location.port && location.protocol.startsWith('http'))
+      ? ''
+      : `http://${location.hostname || 'localhost'}:3000`;
+
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])
+    );
+
+    const NEXT = {
+      New: ['Preparing', 'Accept'],
+      Preparing: ['Ready', 'Mark ready'],
+      Ready: ['Collected', 'Confirm collection']
+    };
+
+    let menu = [];
+    let key = sessionStorage.getItem('staffKey');
+    const pinDrafts = {};
+
+    function showStaffError(msg) {
+      $('staffError').hidden = !msg;
+      $('staffError').textContent = msg || '';
+    }
+
+    function showLogin(msg) {
+      key = null;
+      sessionStorage.removeItem('staffKey');
+      $('login').hidden = false;
+      $('staffContent').hidden = true;
+      $('staffLogoutBtn').hidden = true;
+      $('orders').innerHTML = '';
+      $('info').textContent = msg;
+      showStaffError('');
+    }
+
+    function renderAvailability() {
+      $('availabilityList').innerHTML = menu.map(item => `
+        <div class="availability-item">
+          <div>
+            <strong>${esc(item.name)}</strong>
+            <span>₹${Number(item.price)}</span>
+          </div>
+          <div class="avail-actions">
+            <span class="${item.available ? 'available' : 'sold-out'}">
+              ${item.available ? 'Available' : 'Sold Out'}
+            </span>
+            <button data-food-id="${item.id}" data-available="${!item.available}">
+              ${item.available ? 'Mark Sold Out' : 'Mark Available'}
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function load(force = false) {
+      if (!key) return;
+      if (!force && document.activeElement?.classList.contains('pin-input')) return;
+
+      try {
+        const [menuRes, orderRes] = await Promise.all([
+          fetch(`${API}/menu`),
+          fetch(`${API}/orders`, { headers: { Authorization: key } })
+        ]);
+        if (orderRes.status === 401) return showLogin('Please log in again.');
+        if (!menuRes.ok || !orderRes.ok) throw new Error();
+
+        menu = await menuRes.json();
+        const orders = await orderRes.json();
+        const active = orders.filter(o => NEXT[o.status]);
+
+        $('login').hidden = true;
+        $('staffContent').hidden = false;
+        $('staffLogoutBtn').hidden = false;
+
+        renderAvailability();
+        $('activeCount').textContent = active.length;
+        $('readyCount').textContent = orders.filter(o => o.status === 'Ready').length;
+        $('info').textContent = `${active.length} active orders`;
+
+        $('orders').innerHTML = active.map(o => {
+          const items = Object.entries(o.cart).map(([id, qty]) => {
+            const food = menu.find(m => m.id === Number(id));
+            return `<p>${esc(food ? food.name : 'Food item')} × ${Number(qty)}</p>`;
+          }).join('');
+          const [status, label] = NEXT[o.status];
+          const reject = o.status === 'New'
+            ? `<button class="btn-danger" data-token="${o.token}" data-status="Rejected">Reject</button>`
+            : '';
+
+          const actionUI = o.status === 'Ready'
+            ? `
+              <div class="pin-verify">
+                <input type="text" class="pin-input" data-pin-for="${o.token}"
+                  value="${esc(pinDrafts[o.token] || '')}"
+                  maxlength="4" inputmode="numeric" placeholder="4-digit PIN" aria-label="Pickup PIN for token ${o.token}">
+                <button data-token="${o.token}" data-status="${status}">${label}</button>
+              </div>`
+            : `<button data-token="${o.token}" data-status="${status}">${label}</button>${reject}`;
+
+          return `
+            <li class="order-card">
+              <div class="order-card-header">
+                <h3>Token #${Number(o.token)}</h3>
+                <span class="order-status status-${o.status.toLowerCase()}">${esc(o.status)}</span>
+              </div>
+              <div class="order-items">${items}</div>
+              <div class="order-payment">
+                <strong>₹${Number(o.total)}</strong>
+                <span>${esc(o.payment)}</span>
+              </div>
+              <div class="order-actions">${actionUI}</div>
+            </li>
+          `;
+        }).join('') || '<li class="empty-history">No active orders right now.</li>';
+      } catch {
+        $('info').textContent = 'Cannot reach the server.';
+      }
+    }
+
+    document.addEventListener('input', e => {
+      const token = e.target.dataset.pinFor;
+      if (!token) return;
+      pinDrafts[token] = e.target.value.replace(/\D/g, '').slice(0, 4);
+      e.target.value = pinDrafts[token];
+    });
+
+    document.addEventListener('click', async e => {
+      const { foodId, available, token, status } = e.target.dataset;
+      if (!key) return;
+
+      try {
+        if (foodId) {
+          const res = await fetch(`${API}/staff/menu/${foodId}/availability`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: key },
+            body: JSON.stringify({ available: available === 'true' })
+          });
+          if (!res.ok) throw new Error('Could not update availability');
+          showStaffError('');
+          await load(true);
+        } else if (token) {
+          const res = await fetch(`${API}/orders/${token}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json', Authorization: key },
+            body: JSON.stringify({ status, pin: pinDrafts[token] || '' })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || 'Could not update order');
+
+          delete pinDrafts[token];
+          showStaffError('');
+          await load(true);
+        }
+      } catch (err) {
+        showStaffError(err.message);
+      }
+    });
+
+    function showPassword(show) {
+      $('password').type = show ? 'text' : 'password';
+      $('eye').setAttribute('aria-pressed', show);
+      $('eye').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    }
+
+    $('eye').addEventListener('click', () => showPassword($('password').type === 'password'));
+
+    $('login').addEventListener('submit', async e => {
+      e.preventDefault();
+      try {
+        const res = await fetch(`${API}/staff/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: $('password').value })
+        });
+        if (!res.ok) return showLogin('Wrong password.');
+        key = (await res.json()).key;
+        sessionStorage.setItem('staffKey', key);
+        e.target.reset();
+        showPassword(false);
+        load(true);
+      } catch {
+        showLogin('Cannot reach the server.');
+      }
+    });
+
+    $('staffLogoutBtn').addEventListener('click', () => showLogin('Logged out.'));
+
+    if (!key) showLogin('Log in to see orders.');
+    else load(true);
+    setInterval(() => key && load(), 3000);
+  </script>
+</body>
+</html>
