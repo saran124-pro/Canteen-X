@@ -1,5 +1,9 @@
 {
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index.js" }
+    { "source": "/menu", "destination": "/api/index.js" },
+    { "source": "/students/(.*)", "destination": "/api/index.js" },
+    { "source": "/orders", "destination": "/api/index.js" },
+    { "source": "/orders/(.*)", "destination": "/api/index.js" },
+    { "source": "/staff/(.*)", "destination": "/api/index.js" }
   ]
 }
