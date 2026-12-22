@@ -294,3 +294,66 @@ input[type="search"], select {
 @media (max-width: 900px) { .staff-dashboard { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .staff-stats.three { grid-template-columns: 1fr; } }
 @media (max-width: 650px) { .availability-list, .past-orders-list { grid-template-columns: 1fr; } }
+
+/* Dynamic Island, Menu Search + Veg/Non-Veg, and 4-Step Progress Bar */
+.island-wrap { display: flex; justify-content: center; padding: 12px 16px 0; }
+.dynamic-island {
+  background: rgba(12, 20, 15, .86);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  color: #fff; border: 1px solid rgba(255, 255, 255, .18);
+  border-radius: 999px; padding: 9px 18px; gap: 10px; font-size: 14px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .16);
+  animation: islandPop .3s cubic-bezier(.25, .8, .25, 1);
+}
+.island-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--turmeric); box-shadow: 0 0 10px var(--turmeric); animation: pulseDot 1.6s infinite; }
+.dynamic-island[data-status="preparing"] .island-dot { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; }
+.dynamic-island[data-status="ready"] .island-dot { background: #4ade80; box-shadow: 0 0 12px #4ade80; }
+.island-arrow { opacity: .75; font-weight: 500; }
+
+@keyframes islandPop { from { opacity: 0; transform: translateY(-8px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: .65; } }
+
+.menu-toolbar { display: flex; gap: 10px; margin-bottom: 12px; }
+.menu-toolbar input[type="search"] { flex: 1; border-radius: 999px; padding-left: 16px; }
+.veg-toggle {
+  background: var(--glass); color: var(--ink); border: 1px solid var(--glass-border);
+  backdrop-filter: blur(14px); border-radius: 999px; gap: 8px; white-space: nowrap;
+}
+.veg-toggle[aria-pressed="true"] {
+  background: rgba(22, 163, 74, .18); color: #16a34a; border-color: rgba(22, 163, 74, .5);
+}
+
+.food-title { display: flex; align-items: center; gap: 7px; }
+.diet-icon {
+  width: 14px; height: 14px; border-radius: 4px; flex: 0 0 14px;
+  display: inline-grid; place-items: center; border: 1.5px solid #16a34a;
+}
+.diet-icon::after { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #16a34a; }
+.diet-nonveg { border-color: #dc2626; }
+.diet-nonveg::after { background: #dc2626; }
+
+.order-progress { position: relative; margin: 16px 0 12px; padding: 0 6px; }
+.progress-track {
+  position: absolute; top: 13px; left: 26px; right: 26px; height: 4px;
+  background: var(--border); border-radius: 999px; overflow: hidden;
+}
+.progress-fill { height: 100%; background: var(--green); transition: width .4s ease; }
+.progress-steps { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; gap: 4px; }
+.progress-step { display: grid; justify-items: center; gap: 6px; }
+.step-dot {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 12px; font-weight: 700; background: var(--bg); color: var(--muted);
+  border: 2px solid var(--border); transition: all .25s ease;
+}
+.progress-step.done .step-dot { background: var(--green); color: #fff; border-color: var(--green); }
+.progress-step.current .step-dot {
+  background: var(--turmeric); color: #17261d; border-color: var(--turmeric);
+  box-shadow: 0 0 0 5px rgba(244, 189, 22, .24);
+}
+.progress-step small { font-size: 11px; font-weight: 600; color: var(--muted); }
+.progress-step.done small, .progress-step.current small { color: var(--ink); }
+.progress-rejected {
+  margin: 12px 0; padding: 10px 14px; border-radius: 12px; font-weight: 600;
+  background: rgba(225, 29, 72, .14); color: var(--danger); border: 1px solid rgba(225, 29, 72, .3);
+}

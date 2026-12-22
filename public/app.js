@@ -15,27 +15,87 @@ const STATUS = {
   Rejected: 'Order rejected. Ask at the counter'
 };
 
+const STEPS = [
+  { key: 'New', label: 'Placed' },
+  { key: 'Preparing', label: 'Preparing' },
+  { key: 'Ready', label: 'Ready' },
+  { key: 'Collected', label: 'Collected' }
+];
+
 let MENU = [];
 const cart = {};
 let filter = 'All';
+let search = '';
+let vegOnly = false;
 let timer = null;
+let islandToken = null;
 
 const getToken = () => sessionStorage.getItem('canteenxToken');
 const getStudent = () => JSON.parse(sessionStorage.getItem('canteenxStudent') || 'null');
+const isVegItem = m => (typeof m.is_veg === 'boolean'
+  ? m.is_veg
+  : !/chicken|egg|mutton|fish|meat|non-veg/i.test(m.name));
+
+function progressHtml(status) {
+  if (status === 'Rejected') {
+    return `<div class="progress-rejected">✕ Order Rejected — Please check at the counter</div>`;
+  }
+  const idx = STEPS.findIndex(s => s.key === status);
+  const pct = idx <= 0 ? 0 : (idx / (STEPS.length - 1)) * 100;
+
+  return `
+    <div class="order-progress" aria-label="Order progress">
+      <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+      <div class="progress-steps">
+        ${STEPS.map((s, i) => `
+          <div class="progress-step ${i < idx ? 'done' : ''} ${i === idx ? 'current' : ''}">
+            <span class="step-dot">${i < idx ? '✓' : i + 1}</span>
+            <small>${s.label}</small>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderDynamicIsland(order) {
+  const island = $('dynamicIsland');
+  if (!order || !['New', 'Preparing', 'Ready'].includes(order.status)) {
+    islandToken = null;
+    island.hidden = true;
+    return;
+  }
+  islandToken = order.token;
+  island.hidden = false;
+  island.dataset.status = order.status.toLowerCase();
+  const pin = order.pickup_pin ? ` · PIN ${order.pickup_pin}` : '';
+  const stateLabel = order.status === 'New' ? 'Placed' : order.status;
+  $('islandText').textContent = `Token #${Number(order.token)} · ${stateLabel}${pin}`;
+}
 
 function render() {
   $('filters').innerHTML = ['All', ...new Set(MENU.map(m => m.type))]
     .map(t => `<button data-filter="${esc(t)}" aria-pressed="${t === filter}">${esc(t)}</button>`)
     .join('');
 
-  $('menu').innerHTML = MENU
-    .filter(m => filter === 'All' || m.type === filter)
-    .map(m => `
+  const q = search.trim().toLowerCase();
+  const visibleMenu = MENU.filter(m =>
+    (filter === 'All' || m.type === filter) &&
+    (!vegOnly || isVegItem(m)) &&
+    (!q || m.name.toLowerCase().includes(q) || m.type.toLowerCase().includes(q))
+  );
+
+  $('menu').innerHTML = visibleMenu.map(m => {
+    const veg = isVegItem(m);
+    return `
       <li class="food card">
         <img src="${esc(m.image)}" alt="" loading="lazy" onerror="this.remove()">
         <div class="row">
           <div>
-            <h3>${esc(m.name)}</h3>
+            <h3 class="food-title">
+              <span class="diet-icon ${veg ? 'diet-veg' : 'diet-nonveg'}" title="${veg ? 'Veg' : 'Non-Veg'}"></span>
+              ${esc(m.name)}
+            </h3>
             <p>₹${Number(m.price)}</p>
             <small class="${m.available ? 'available' : 'sold-out'}">
               ${m.available ? '● Available' : '● Sold Out'}
@@ -46,7 +106,8 @@ function render() {
           </button>
         </div>
       </li>
-    `).join('');
+    `;
+  }).join('') || '<li class="empty-history card">No matching food items found.</li>';
 
   const chosen = MENU.filter(m => cart[m.id]);
   const hasSoldOut = chosen.some(m => !m.available);
@@ -71,6 +132,23 @@ function render() {
   $('bar').hidden = !count;
   $('bar').textContent = `View order (${count}) · ₹${total}`;
 }
+
+$('searchInput').addEventListener('input', e => {
+  search = e.target.value;
+  render();
+});
+
+$('vegToggle').addEventListener('click', () => {
+  vegOnly = !vegOnly;
+  $('vegToggle').setAttribute('aria-pressed', String(vegOnly));
+  render();
+});
+
+$('dynamicIsland').addEventListener('click', () => {
+  if (!islandToken) return;
+  track(islandToken);
+  $('tracking').scrollIntoView({ behavior: 'smooth' });
+});
 
 document.addEventListener('click', e => {
   const { add, remove, filter: f, trackToken } = e.target.dataset;
@@ -110,17 +188,20 @@ function showTrackingOrder(order) {
   const statusText = STATUS[order.status] || order.status;
   $('trackingResult').hidden = false;
   $('trackingResult').innerHTML = `
-    <h3>Order Details</h3>
-    <p>Token: <strong>#${Number(order.token)}</strong></p>
+    <h3>Token #${Number(order.token)}</h3>
+    ${progressHtml(order.status)}
     ${pinHtml(order)}
-    <p>Payment: ${esc(order.payment)} · Total: ₹${Number(order.total)}</p>
-    <p>Status: <strong>${esc(statusText)}</strong></p>
+    <p>${esc(order.payment)} · Total: <strong>₹${Number(order.total)}</strong></p>
+    <p class="muted">${esc(statusText)}</p>
   `;
 }
 
 async function loadMyOrders() {
   const token = getToken();
-  if (!token) return ($('myOrdersSection').hidden = true);
+  if (!token) {
+    $('myOrdersSection').hidden = true;
+    return renderDynamicIsland(null);
+  }
 
   try {
     const res = await fetch(`${API}/students/orders`, {
@@ -129,6 +210,9 @@ async function loadMyOrders() {
     if (!res.ok) return;
 
     const orders = await res.json();
+    const activeOrder = orders.find(o => ['New', 'Preparing', 'Ready'].includes(o.status));
+    renderDynamicIsland(activeOrder);
+
     $('myOrdersSection').hidden = false;
     $('myOrdersCount').textContent = `${orders.length} ORDERS`;
 
@@ -188,6 +272,7 @@ async function updateTracking(token) {
     const order = await res.json();
     showOrder(order);
     showTrackingOrder(order);
+    renderDynamicIsland(order);
     loadMyOrders();
     if (['Collected', 'Rejected'].includes(order.status)) clearInterval(timer);
   } catch {
