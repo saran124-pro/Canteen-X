@@ -73,6 +73,13 @@ function renderDynamicIsland(order) {
   $('islandText').textContent = `Token #${Number(order.token)} · ${stateLabel}${pin}`;
 }
 
+function syncNoteChips() {
+  const parts = $('orderNote').value.split(',').map(s => s.trim().toLowerCase());
+  document.querySelectorAll('.note-chip').forEach(btn => {
+    btn.classList.toggle('active', parts.includes(btn.dataset.note.toLowerCase()));
+  });
+}
+
 function render() {
   $('filters').innerHTML = ['All', ...new Set(MENU.map(m => m.type))]
     .map(t => `<button data-filter="${esc(t)}" aria-pressed="${t === filter}">${esc(t)}</button>`)
@@ -144,6 +151,8 @@ $('vegToggle').addEventListener('click', () => {
   render();
 });
 
+$('orderNote').addEventListener('input', syncNoteChips);
+
 $('dynamicIsland').addEventListener('click', () => {
   if (!islandToken) return;
   track(islandToken);
@@ -151,7 +160,7 @@ $('dynamicIsland').addEventListener('click', () => {
 });
 
 document.addEventListener('click', e => {
-  const { add, remove, filter: f, trackToken } = e.target.dataset;
+  const { add, remove, filter: f, trackToken, note } = e.target.dataset;
   if (add) {
     const item = MENU.find(m => m.id === Number(add));
     if (item?.available) cart[add] = (cart[add] || 0) + 1;
@@ -159,6 +168,16 @@ document.addEventListener('click', e => {
   if (remove && --cart[remove] <= 0) delete cart[remove];
   if (f) filter = f;
   if (add || remove || f) render();
+
+  if (note) {
+    const parts = $('orderNote').value.split(',').map(s => s.trim()).filter(Boolean);
+    const idx = parts.findIndex(p => p.toLowerCase() === note.toLowerCase());
+    if (idx >= 0) parts.splice(idx, 1);
+    else parts.push(note);
+    $('orderNote').value = parts.join(', ').slice(0, 120);
+    syncNoteChips();
+  }
+
   if (trackToken) {
     track(Number(trackToken));
     $('tracking').scrollIntoView({ behavior: 'smooth' });
@@ -174,9 +193,13 @@ const pinHtml = order => order.pickup_pin
   ? `<div class="pin-badge">Pickup PIN: <strong>${esc(order.pickup_pin)}</strong></div>`
   : '';
 
+const noteHtml = order => order.note
+  ? `<div class="order-note">Note: <strong>${esc(order.note)}</strong></div>`
+  : '';
+
 function showOrder(order) {
   const statusText = STATUS[order.status] || order.status;
-  showMessage(`Your token <b>#${Number(order.token)}</b>${pinHtml(order)}<p>${esc(order.payment)} · ₹${Number(order.total)}</p><p><strong>${esc(statusText)}</strong></p>`);
+  showMessage(`Your token <b>#${Number(order.token)}</b>${pinHtml(order)}${noteHtml(order)}<p>${esc(order.payment)} · ₹${Number(order.total)}</p><p><strong>${esc(statusText)}</strong></p>`);
 }
 
 function showTrackingMessage(msg) {
@@ -191,6 +214,7 @@ function showTrackingOrder(order) {
     <h3>Token #${Number(order.token)}</h3>
     ${progressHtml(order.status)}
     ${pinHtml(order)}
+    ${noteHtml(order)}
     <p>${esc(order.payment)} · Total: <strong>₹${Number(order.total)}</strong></p>
     <p class="muted">${esc(statusText)}</p>
   `;
@@ -231,6 +255,7 @@ async function loadMyOrders() {
             <span class="order-status status-${o.status.toLowerCase()}">${esc(o.status)}</span>
           </div>
           <div class="order-items">${items}</div>
+          ${noteHtml(o)}
           ${active && o.pickup_pin ? pinHtml(o) : ''}
           <div class="order-payment">
             <strong>₹${Number(o.total)}</strong>
@@ -296,16 +321,19 @@ $('trackBtn').addEventListener('click', () => {
 
 $('place').addEventListener('click', async () => {
   const payment = document.querySelector('input[name="pay"]:checked').value;
+  const note = $('orderNote').value.trim();
   $('place').disabled = true;
   try {
     const res = await fetch(`${API}/orders`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken()}` },
-      body: JSON.stringify({ cart, payment })
+      body: JSON.stringify({ cart, payment, note })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Order rejected');
     Object.keys(cart).forEach(id => delete cart[id]);
+    $('orderNote').value = '';
+    syncNoteChips();
     showOrder(data);
     track(data.token);
     loadMyOrders();

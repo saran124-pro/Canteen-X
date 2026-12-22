@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Canteen-X - Manager Admin</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="images/favicon.ico" type="image/x-icon">
+</head>
+<body>
+  <header>
+    <div class="header-bar">
+      <div>
+        <h1>Canteen-X Manager</h1>
+        <p id="adminInfo">Menu Management & Sales Reports</p>
+      </div>
+      <div class="header-actions">
+        <a href="staff.html" class="btn-accent">← Staff Live</a>
+        <a href="past-orders.html" class="btn-outline">Past Orders</a>
+        <button type="button" id="adminLogoutBtn" class="btn-outline" hidden>Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="staff-container">
+    <form id="adminLogin" class="card staff-login" hidden>
+      <h2>Manager Login</h2>
+      <p class="muted">Enter Manager / Staff password.</p>
+      <div class="pass">
+        <input type="password" id="adminPassword" placeholder="Password" required>
+        <button type="button" id="adminEye" aria-label="Show password" aria-pressed="false">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+      <button type="submit">Log in</button>
+    </form>
+
+    <div id="adminContent" hidden>
+      <p id="adminMsg" class="staff-error" role="alert" hidden></p>
+
+      <div class="admin-tabs">
+        <button type="button" class="admin-tab" data-tab="reports" aria-pressed="true">Reports & Analytics</button>
+        <button type="button" class="admin-tab" data-tab="menu" aria-pressed="false">Menu & Images</button>
+      </div>
+
+      <!-- TAB 1: REPORTS & ANALYTICS -->
+      <section id="reportsPanel">
+        <div class="report-toolbar card">
+          <div class="row" style="flex-wrap:wrap;">
+            <div>
+              <h2>Sales & Kitchen Analytics</h2>
+              <p class="muted">Calculated from collected orders (rejected orders excluded from revenue).</p>
+            </div>
+            <div class="header-actions">
+              <select id="periodFilter" aria-label="Report period">
+                <option value="today">Today</option>
+                <option value="7d" selected>Last 7 Days</option>
+                <option value="30d">Last 30 Days</option>
+                <option value="all">All Time</option>
+              </select>
+              <button type="button" id="exportCsvBtn" class="btn-accent">Export CSV</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="staff-stats four">
+          <div class="card stat-card"><p>Period Revenue</p><h2 id="kpiRevenue">₹0</h2></div>
+          <div class="card stat-card"><p>Collected Orders</p><h2 id="kpiOrders">0</h2></div>
+          <div class="card stat-card"><p>Avg Order Value</p><h2 id="kpiAvg">₹0</h2></div>
+          <div class="card stat-card"><p>Peak Hour / Rejected</p><h2 id="kpiPeak">—</h2></div>
+        </div>
+
+        <div class="admin-grid">
+          <section class="card">
+            <div class="section-heading">
+              <div><h3>Daily & Weekly Breakdown</h3><p>Switch between daily and weekly totals.</p></div>
+              <div class="period-switch">
+                <button type="button" class="btn-sm" data-breakdown="daily" aria-pressed="true">Daily</button>
+                <button type="button" class="btn-sm" data-breakdown="weekly" aria-pressed="false">Weekly</button>
+              </div>
+            </div>
+            <div id="breakdownChart" class="bar-chart"></div>
+          </section>
+
+          <section class="card">
+            <div class="section-heading">
+              <div><h3>Peak Hours Report</h3><p>Busiest ordering hours in selected period.</p></div>
+              <span class="section-tag">HOURLY RUSH</span>
+            </div>
+            <div id="peakHoursChart" class="bar-chart"></div>
+          </section>
+        </div>
+
+        <section class="card" style="margin-top:20px;">
+          <div class="section-heading">
+            <div><h3>Most Sold Items</h3><p>Top performing dishes by quantity sold.</p></div>
+            <span class="section-tag" id="topItemsTag">0 ITEMS</span>
+          </div>
+          <div id="topItemsList" class="top-items-list"></div>
+        </section>
+      </section>
+
+      <!-- TAB 2: MENU CRUD + SUPABASE IMAGE UPLOAD -->
+      <section id="menuPanel" hidden>
+        <div class="admin-grid menu-admin-grid">
+          <form id="foodForm" class="card admin-form">
+            <div class="section-heading">
+              <div><h2 id="formHeading">Add Food Item</h2><p>Upload an image (max 5 MB) stored in Supabase.</p></div>
+              <button type="button" id="cancelEditBtn" class="btn-sm btn-danger" hidden>Cancel Edit</button>
+            </div>
+
+            <input type="hidden" id="editId">
+
+            <label>Item Name
+              <input type="text" id="foodName" placeholder="e.g. Ghee Roast Dosa" required>
+            </label>
+
+            <div class="form-row-2">
+              <label>Price (₹)
+                <input type="number" id="foodPrice" min="1" step="1" placeholder="60" required>
+              </label>
+              <label>Category
+                <input type="text" id="foodType" list="categoryHints" placeholder="Breakfast / Snacks / Meals" required>
+                <datalist id="categoryHints">
+                  <option value="Breakfast"></option>
+                  <option value="Snacks"></option>
+                  <option value="Meals"></option>
+                  <option value="Drinks"></option>
+                </datalist>
+              </label>
+            </div>
+
+            <div class="form-row-2">
+              <label>Diet Type
+                <select id="foodVeg">
+                  <option value="true">Veg</option>
+                  <option value="false">Non-Veg</option>
+                </select>
+              </label>
+              <label>Status
+                <select id="foodAvailable">
+                  <option value="true">Available</option>
+                  <option value="false">Sold Out</option>
+                </select>
+              </label>
+            </div>
+
+            <label>Food Photo (JPG, PNG, WebP, GIF · Max 5 MB)
+              <input type="file" id="foodImageFile" accept="image/jpeg,image/png,image/webp,image/gif">
+            </label>
+
+            <img id="imagePreview" class="admin-preview" alt="Preview" hidden>
+
+            <label>Or Image Path / URL (auto-filled on upload)
+              <input type="text" id="foodImageUrl" placeholder="images/dosa.jpg or https://...">
+            </label>
+
+            <button type="submit" id="saveFoodBtn">Add Food Item</button>
+          </form>
+
+          <section class="card">
+            <div class="section-heading">
+              <div><h2>Menu Items</h2><p>Edit details, photos, or remove items.</p></div>
+              <span class="section-tag" id="adminMenuCount">0 ITEMS</span>
+            </div>
+            <div id="adminMenuList" class="admin-menu-list"></div>
+          </section>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const API = location.port === '3000' || (!location.port && location.protocol.startsWith('http'))
+      ? ''
+      : `http://${location.hostname || 'localhost'}:3000`;
+
+    const MAX_FILE_BYTES = 5 * 1024 * 1024;
+    const SAFE_UPLOAD_BYTES = 3.8 * 1024 * 1024;
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])
+    );
+
+    let key = sessionStorage.getItem('adminKey');
+    let menu = [];
+    let orders = [];
+    let breakdownMode = 'daily';
+    let selectedFile = null;
+
+    function showMsg(msg, isError = true) {
+      $('adminMsg').hidden = !msg;
+      $('adminMsg').textContent = msg || '';
+      $('adminMsg').classList.toggle('staff-ok', !isError);
+    }
+
+    function showLogin(msg) {
+      key = null;
+      sessionStorage.removeItem('adminKey');
+      $('adminLogin').hidden = false;
+      $('adminContent').hidden = true;
+      $('adminLogoutBtn').hidden = true;
+      $('adminInfo').textContent = msg;
+    }
+
+    const localDateKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const fmtHour = h => `${h % 12 || 12}:00 ${h < 12 ? 'AM' : 'PM'}`;
+
+    function getFilteredOrders() {
+      const period = $('periodFilter').value;
+      const now = new Date();
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const cutoff = period === 'today' ? startOfToday
+        : period === '7d' ? startOfToday - 6 * 86400000
+        : period === '30d' ? startOfToday - 29 * 86400000
+        : 0;
+
+      return orders.filter(o => !cutoff || (o.created_at && new Date(o.created_at).getTime() >= cutoff));
+    }
+
+    function renderBars(container, rows, valueKey, labelFn) {
+      if (!rows.length) {
+        container.innerHTML = '<p class="empty-history">No data for this period yet.</p>';
+        return;
+      }
+      const maxVal = Math.max(...rows.map(r => r[valueKey]), 1);
+      container.innerHTML = rows.map(r => `
+        <div class="bar-row">
+          <div class="bar-meta">
+            <span>${esc(r.label)}</span>
+            <strong>${esc(labelFn(r))}</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.round((r[valueKey] / maxVal) * 100)}%"></div></div>
+        </div>
+      `).join('');
+    }
+
+    function renderReports() {
+      const subset = getFilteredOrders();
+      const collected = subset.filter(o => o.status === 'Collected');
+      const rejected = subset.filter(o => o.status === 'Rejected');
+
+      const totalRev = collected.reduce((s, o) => s + Number(o.total || 0), 0);
+      const avg = collected.length ? Math.round(totalRev / collected.length) : 0;
+
+      // Peak hours (based on all non-rejected orders in period, or collected)
+      const hourMap = new Map();
+      for (const o of collected) {
+        if (!o.created_at) continue;
+        const h = new Date(o.created_at).getHours();
+        const cur = hourMap.get(h) || { hour: h, count: 0, rev: 0 };
+        cur.count += 1;
+        cur.rev += Number(o.total || 0);
+        hourMap.set(h, cur);
+      }
+      const hourRows = [...hourMap.values()]
+        .sort((a, b) => a.hour - b.hour)
+        .map(r => ({ ...r, label: `${fmtHour(r.hour)} – ${fmtHour((r.hour + 1) % 24)}` }));
+      const topHour = [...hourRows].sort((a, b) => b.count - a.count)[0];
+
+      $('kpiRevenue').textContent = `₹${totalRev}`;
+      $('kpiOrders').textContent = collected.length;
+      $('kpiAvg').textContent = `₹${avg}`;
+      $('kpiPeak').textContent = topHour ? `${fmtHour(topHour.hour)} / ${rejected.length}` : `— / ${rejected.length}`;
+
+      // Daily / Weekly Breakdown
+      const groupMap = new Map();
+      for (const o of collected) {
+        if (!o.created_at) continue;
+        const d = new Date(o.created_at);
+        let bucketKey, label;
+        if (breakdownMode === 'weekly') {
+          const day = (d.getDay() + 6) % 7;
+          const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - day);
+          const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+          bucketKey = localDateKey(mon);
+          label = `${mon.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} – ${sun.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
+        } else {
+          bucketKey = localDateKey(d);
+          label = d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+        }
+        const cur = groupMap.get(bucketKey) || { key: bucketKey, label, rev: 0, count: 0 };
+        cur.rev += Number(o.total || 0);
+        cur.count += 1;
+        groupMap.set(bucketKey, cur);
+      }
+      const breakdownRows = [...groupMap.values()].sort((a, b) => b.key.localeCompare(a.key)).slice(0, 10);
+
+      renderBars($('breakdownChart'), breakdownRows, 'rev', r => `₹${r.rev} (${r.count} orders)`);
+      renderBars($('peakHoursChart'), hourRows, 'count', r => `${r.count} orders · ₹${r.rev}`);
+
+      // Most Sold Items
+      const itemMap = new Map();
+      for (const o of collected) {
+        for (const [idStr, qtyRaw] of Object.entries(o.cart || {})) {
+          const id = Number(idStr);
+          const qty = Number(qtyRaw);
+          const food = menu.find(m => m.id === id);
+          const cur = itemMap.get(id) || {
+            id,
+            name: food ? food.name : `Item #${id}`,
+            image: food?.image || '',
+            price: food ? Number(food.price) : 0,
+            qty: 0,
+            rev: 0
+          };
+          cur.qty += qty;
+          cur.rev += (food ? Number(food.price) : 0) * qty;
+          itemMap.set(id, cur);
+        }
+      }
+      const topItems = [...itemMap.values()].sort((a, b) => b.qty - a.qty);
+      const maxQty = topItems[0]?.qty || 1;
+      $('topItemsTag').textContent = `${topItems.length} ITEMS`;
+
+      $('topItemsList').innerHTML = topItems.map((it, idx) => `
+        <div class="top-item-card">
+          <div class="row">
+            <div class="top-item-title">
+              <span class="rank-pill">#${idx + 1}</span>
+              ${it.image ? `<img src="${esc(it.image)}" alt="" onerror="this.remove()">` : ''}
+              <div>
+                <strong>${esc(it.name)}</strong>
+                <div class="muted">₹${it.rev} revenue</div>
+              </div>
+            </div>
+            <strong>${it.qty} sold</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.round((it.qty / maxQty) * 100)}%"></div></div>
+        </div>
+      `).join('') || '<p class="empty-history">No collected orders in this period yet.</p>';
+    }
+
+    function renderAdminMenu() {
+      $('adminMenuCount').textContent = `${menu.length} ITEMS`;
+      $('adminMenuList').innerHTML = menu.map(item => `
+        <div class="admin-menu-card">
+          <div class="admin-menu-main">
+            ${item.image ? `<img src="${esc(item.image)}" alt="" onerror="this.remove()">` : '<div class="no-img">No Img</div>'}
+            <div>
+              <strong>
+                <span class="diet-icon ${item.is_veg === false ? 'diet-nonveg' : 'diet-veg'}"></span>
+                ${esc(item.name)}
+              </strong>
+              <p class="muted">${esc(item.type)} · ₹${Number(item.price)} ·
+                <span class="${item.available ? 'available' : 'sold-out'}">${item.available ? 'Available' : 'Sold Out'}</span>
+              </p>
+            </div>
+          </div>
+          <div class="admin-menu-actions">
+            <button type="button" class="btn-sm" data-edit-id="${item.id}">Edit</button>
+            <button type="button" class="btn-sm btn-danger" data-delete-id="${item.id}">Delete</button>
+          </div>
+        </div>
+      `).join('') || '<p class="empty-history">No food items yet.</p>';
+    }
+
+    async function loadAdminData() {
+      if (!key) return;
+      try {
+        const [menuRes, orderRes] = await Promise.all([
+          fetch(`${API}/menu`),
+          fetch(`${API}/orders`, { headers: { Authorization: key } })
+        ]);
+        if (orderRes.status === 401) return showLogin('Session expired. Log in again.');
+        if (!menuRes.ok || !orderRes.ok) throw new Error();
+
+        menu = await menuRes.json();
+        orders = await orderRes.json();
+
+        $('adminLogin').hidden = true;
+        $('adminContent').hidden = false;
+        $('adminLogoutBtn').hidden = false;
+        $('adminInfo').textContent = `${menu.length} menu items · ${orders.length} total orders`;
+
+        renderReports();
+        renderAdminMenu();
+      } catch {
+        $('adminInfo').textContent = 'Cannot reach the server.';
+      }
+    }
+
+    // Optimize image only if 4–5 MB so it always fits Vercel's 4.5 MB serverless payload limit
+    async function prepareImageBlob(file) {
+      if (file.size <= SAFE_UPLOAD_BYTES) return file;
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.84));
+      return blob || file;
+    }
+
+    function resetFoodForm() {
+      $('foodForm').reset();
+      $('editId').value = '';
+      selectedFile = null;
+      $('imagePreview').hidden = true;
+      $('imagePreview').src = '';
+      $('formHeading').textContent = 'Add Food Item';
+      $('saveFoodBtn').textContent = 'Add Food Item';
+      $('cancelEditBtn').hidden = true;
+    }
+
+    $('foodImageFile').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) { selectedFile = null; return; }
+      if (file.size > MAX_FILE_BYTES) {
+        showMsg('Image is larger than 5 MB. Please choose a smaller image.');
+        e.target.value = '';
+        selectedFile = null;
+        return;
+      }
+      showMsg('');
+      selectedFile = file;
+      $('imagePreview').src = URL.createObjectURL(file);
+      $('imagePreview').hidden = false;
+    });
+
+    $('foodForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      $('saveFoodBtn').disabled = true;
+      $('saveFoodBtn').textContent = 'Saving...';
+      showMsg('');
+
+      try {
+        let imageUrl = $('foodImageUrl').value.trim();
+
+        if (selectedFile) {
+          const uploadBlob = await prepareImageBlob(selectedFile);
+          const upRes = await fetch(`${API}/admin/upload`, {
+            method: 'POST',
+            headers: {
+              Authorization: key,
+              'Content-Type': uploadBlob.type || selectedFile.type
+            },
+            body: uploadBlob
+          });
+          const upData = await upRes.json().catch(() => ({}));
+          if (!upRes.ok) throw new Error(upData.error || 'Image upload failed');
+          imageUrl = upData.url;
+        }
+
+        const editId = $('editId').value;
+        const payload = {
+          name: $('foodName').value.trim(),
+          price: Number($('foodPrice').value),
+          type: $('foodType').value.trim(),
+          image: imageUrl,
+          is_veg: $('foodVeg').value === 'true',
+          available: $('foodAvailable').value === 'true'
+        };
+
+        const res = await fetch(editId ? `${API}/admin/menu/${editId}` : `${API}/admin/menu`, {
+          method: editId ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: key },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not save food item');
+
+        resetFoodForm();
+        showMsg(editId ? 'Food item updated!' : 'Food item added!', false);
+        await loadAdminData();
+      } catch (err) {
+        showMsg(err.message);
+      } finally {
+        $('saveFoodBtn').disabled = false;
+        $('saveFoodBtn').textContent = $('editId').value ? 'Save Changes' : 'Add Food Item';
+      }
+    });
+
+    $('cancelEditBtn').addEventListener('click', resetFoodForm);
+
+    document.addEventListener('click', async e => {
+      const { tab, breakdown, editId, deleteId } = e.target.dataset;
+
+      if (tab) {
+        document.querySelectorAll('.admin-tab').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+        $('reportsPanel').hidden = tab !== 'reports';
+        $('menuPanel').hidden = tab !== 'menu';
+      }
+
+      if (breakdown) {
+        breakdownMode = breakdown;
+        document.querySelectorAll('[data-breakdown]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.breakdown === breakdown)));
+        renderReports();
+      }
+
+      if (editId) {
+        const item = menu.find(m => m.id === Number(editId));
+        if (!item) return;
+        $('editId').value = item.id;
+        $('foodName').value = item.name;
+        $('foodPrice').value = item.price;
+        $('foodType').value = item.type;
+        $('foodVeg').value = String(item.is_veg !== false);
+        $('foodAvailable').value = String(Boolean(item.available));
+        $('foodImageUrl').value = item.image || '';
+        selectedFile = null;
+        $('foodImageFile').value = '';
+        $('imagePreview').src = item.image || '';
+        $('imagePreview').hidden = !item.image;
+        $('formHeading').textContent = `Edit: ${item.name}`;
+        $('saveFoodBtn').textContent = 'Save Changes';
+        $('cancelEditBtn').hidden = false;
+        $('foodForm').scrollIntoView({ behavior: 'smooth' });
+      }
+
+      if (deleteId) {
+        const item = menu.find(m => m.id === Number(deleteId));
+        if (!confirm(`Delete "${item ? item.name : 'this item'}" from the menu?`)) return;
+        try {
+          const res = await fetch(`${API}/admin/menu/${deleteId}`, {
+            method: 'DELETE',
+            headers: { Authorization: key }
+          });
+          if (!res.ok) throw new Error('Delete failed');
+          if ($('editId').value === deleteId) resetFoodForm();
+          showMsg('Food item deleted.', false);
+          await loadAdminData();
+        } catch (err) {
+          showMsg(err.message);
+        }
+      }
+    });
+
+    $('periodFilter').addEventListener('change', renderReports);
+
+    $('exportCsvBtn').addEventListener('click', () => {
+      const rows = [['Token', 'Status', 'Total', 'Payment', 'Note', 'Date']];
+      for (const o of getFilteredOrders()) {
+        rows.push([
+          o.token,
+          o.status,
+          o.total,
+          `"${String(o.payment || '').replace(/"/g, '""')}"`,
+          `"${String(o.note || '').replace(/"/g, '""')}"`,
+          o.created_at || ''
+        ]);
+      }
+      const blob = new Blob([rows.map(r => r.join(',')).join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `canteenx-report-${$('periodFilter').value}.csv`;
+      a.click();
+    });
+
+    $('adminEye').addEventListener('click', () => {
+      const show = $('adminPassword').type === 'password';
+      $('adminPassword').type = show ? 'text' : 'password';
+      $('adminEye').setAttribute('aria-pressed', show);
+    });
+
+    $('adminLogin').addEventListener('submit', async e => {
+      e.preventDefault();
+      try {
+        const res = await fetch(`${API}/admin/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: $('adminPassword').value })
+        });
+        if (!res.ok) return showLogin('Wrong password.');
+        key = (await res.json()).key;
+        sessionStorage.setItem('adminKey', key);
+        e.target.reset();
+        loadAdminData();
+      } catch {
+        showLogin('Cannot reach the server.');
+      }
+    });
+
+    $('adminLogoutBtn').addEventListener('click', () => showLogin('Logged out.'));
+
+    if (!key) showLogin('Log in to manage CanteenX.');
+    else loadAdminData();
+  </script>
+</body>
+</html>

@@ -4,6 +4,7 @@
     { "source": "/students/(.*)", "destination": "/api/index.js" },
     { "source": "/orders", "destination": "/api/index.js" },
     { "source": "/orders/(.*)", "destination": "/api/index.js" },
-    { "source": "/staff/(.*)", "destination": "/api/index.js" }
+    { "source": "/staff/(.*)", "destination": "/api/index.js" },
+    { "source": "/admin/(.*)", "destination": "/api/index.js" }
   ]
 }

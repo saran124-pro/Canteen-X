@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CanteenX</title>
+  <title>Canteen-X</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="icon" href="images/canteenx_favicon.ico" type="image/x-icon">
+  <link rel="icon" href="images/favicon.ico" type="image/x-icon">
 </head>
 <body>
   <header>
     <div class="header-bar">
       <div>
-        <h1>CanteenX</h1>
+        <h1>Canteen-X</h1>
         <p>Order now, collect with your token.</p>
       </div>
       <div class="header-actions">
@@ -22,7 +22,6 @@
     </div>
   </header>
 
-  <!-- iOS Dynamic Island Live Order Pill -->
   <div class="island-wrap">
     <button type="button" id="dynamicIsland" class="dynamic-island" hidden>
       <span class="island-dot"></span>
@@ -33,7 +32,11 @@
 
   <div id="authOverlay"></div>
   <section id="auth" role="dialog" aria-modal="true" aria-labelledby="authTitle">
-    <button type="button" id="closeAuth" class="close-auth" aria-label="Close">×</button>
+    <button type="button" id="closeAuth" class="close-auth" aria-label="Close">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <path d="M18 6 6 18M6 6l12 12"/>
+      </svg>
+    </button>
     <h2 id="authTitle">Student Account</h2>
 
     <div class="auth-tabs">
@@ -74,6 +77,18 @@
     <aside id="cart" class="card">
       <h2>Your order</h2>
       <ul id="items"></ul>
+
+      <div class="note-box">
+        <label for="orderNote" class="muted">Quick note for kitchen (optional)</label>
+        <div class="note-chips" id="noteChips">
+          <button type="button" class="note-chip" data-note="Parcel">Parcel</button>
+          <button type="button" class="note-chip" data-note="Less spicy">Less spicy</button>
+          <button type="button" class="note-chip" data-note="Extra chutney">Extra chutney</button>
+          <button type="button" class="note-chip" data-note="No onion">No onion</button>
+        </div>
+        <input type="text" id="orderNote" maxlength="120" placeholder="e.g. Parcel, Less spicy...">
+      </div>
+
       <p class="total">Total <strong id="total">₹0</strong></p>
       <label class="pay-opt">
         <input type="radio" name="pay" value="Paid online" checked>
