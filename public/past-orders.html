@@ -84,6 +84,7 @@
           return `<p>${esc(food ? food.name : 'Food item')} × ${Number(qty)}</p>`;
         }).join('');
         const date = o.created_at ? new Date(o.created_at).toLocaleString() : '';
+        const noteBlock = o.note ? `<div class="order-note">Note: <strong>${esc(o.note)}</strong></div>` : '';
 
         return `
           <div class="past-order-card">
@@ -92,6 +93,7 @@
               <span class="order-status status-${o.status.toLowerCase()}">${esc(o.status)}</span>
             </div>
             <div class="order-items">${items}</div>
+            ${noteBlock}
             <div class="order-payment">
               <strong>₹${Number(o.total)}</strong>
               <span>${esc(o.payment)}</span>
