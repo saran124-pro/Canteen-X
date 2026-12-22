@@ -33,7 +33,7 @@ const requireRole = role => (req, res, next) => {
   }
 };
 
-// 1. Public Menu (if you added sort_order column, change .order('id') to .order('sort_order').order('id'))
+// 1. Public Menu (if you added sort_order column, add .order('sort_order') before .order('id'))
 app.get('/menu', async (req, res) => {
   const { data, error } = await supabase.from('menu').select('*').order('id');
   if (error) {
@@ -45,9 +45,9 @@ app.get('/menu', async (req, res) => {
 
 // 2. Student Auth
 app.post('/students/register', async (req, res) => {
-  const name = String(req.body.name || '').trim();
-  const email = String(req.body.email || '').trim().toLowerCase();
-  const password = String(req.body.password || '');
+  const name = String(req.body?.name || '').trim();
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const password = String(req.body?.password || '');
 
   if (!name || !email || password.length < 6) {
     return res.status(400).json({ error: 'Valid name, email, and 6+ char password required' });
@@ -70,8 +70,8 @@ app.post('/students/register', async (req, res) => {
 });
 
 app.post('/students/login', async (req, res) => {
-  const email = String(req.body.email || '').trim().toLowerCase();
-  const password = String(req.body.password || '');
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const password = String(req.body?.password || '');
 
   const { data: student, error } = await supabase
     .from('students')
@@ -89,7 +89,7 @@ app.post('/students/login', async (req, res) => {
 
 // 3. Student Orders + History
 app.post('/orders', requireRole('student'), async (req, res) => {
-  const { cart, payment } = req.body;
+  const { cart, payment } = req.body || {};
   if (!cart || typeof cart !== 'object' || Array.isArray(cart)) {
     return res.status(400).json({ error: 'Invalid cart' });
   }
@@ -166,9 +166,9 @@ app.get('/orders/:token', requireRole('student'), async (req, res) => {
   res.json(data);
 });
 
-// 4. Staff Auth & Operations (note: pickup_pin is NOT sent to staff)
+// 4. Staff Auth & Operations (pickup_pin is never exposed to staff)
 app.post('/staff/login', (req, res) => {
-  if (req.body.password !== STAFF_PASSWORD) {
+  if (req.body?.password !== STAFF_PASSWORD) {
     return res.status(401).json({ error: 'Wrong password' });
   }
   const key = jwt.sign({ role: 'staff' }, JWT_SECRET, { expiresIn: '12h' });
@@ -187,7 +187,7 @@ app.get('/orders', requireRole('staff'), async (req, res) => {
 
 app.patch('/orders/:token', requireRole('staff'), async (req, res) => {
   const token = Number(req.params.token);
-  const { status, pin } = req.body;
+  const { status, pin } = req.body || {};
   const VALID = ['New', 'Preparing', 'Ready', 'Collected', 'Rejected'];
 
   if (!VALID.includes(status)) return res.status(400).json({ error: 'Invalid status' });
@@ -219,7 +219,7 @@ app.patch('/orders/:token', requireRole('staff'), async (req, res) => {
 
 app.patch('/staff/menu/:foodId/availability', requireRole('staff'), async (req, res) => {
   const id = Number(req.params.foodId);
-  const available = Boolean(req.body.available);
+  const available = Boolean(req.body?.available);
 
   const { data, error } = await supabase
     .from('menu')

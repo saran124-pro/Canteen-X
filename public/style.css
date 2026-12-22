@@ -143,7 +143,7 @@ main > * { min-width: 0; }
 }
 #menu li.food:hover { transform: translateY(-3px); }
 .food img { width: 100%; height: 150px; object-fit: cover; display: block; transition: transform .35s ease; }
-#menu li.food:hover .food img { transform: scale(1.03); }
+#menu li.food:hover img { transform: scale(1.03); }
 .food .row { padding: 14px 16px; }
 .food h3 { font-size: 1.05rem; letter-spacing: -.01em; margin-bottom: 2px; }
 
@@ -174,7 +174,7 @@ main > * { min-width: 0; }
   body { padding-bottom: 28px; }
   main { grid-template-columns: 1fr 340px; align-items: start; }
   main.staff-container, main.past-container { grid-template-columns: 1fr; }
-  #cart { position: sticky; top: 88px; }
+  #cart { position: sticky; top: 96px; }
   #bar { display: none; }
 }
 
@@ -208,11 +208,14 @@ input[type="search"], select {
   border-radius: 24px; padding: 26px; text-align: center;
 }
 #auth.show, #authOverlay.show { display: block; }
+#authTitle { padding: 0 34px; }
 .close-auth {
-  position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; padding: 0;
+  position: absolute; top: 14px; right: 14px; width: 34px; height: 34px; padding: 0;
+  display: grid; place-items: center;
   background: var(--glass-inner); color: var(--ink); border: 1px solid var(--border);
-  font-size: 20px; border-radius: 50%;
+  border-radius: 50%;
 }
+.close-auth:hover { background: var(--border); }
 .auth-tabs {
   display: flex; gap: 6px; margin: 14px 0 18px; padding: 4px;
   border-radius: 14px; background: var(--glass-inner); border: 1px solid var(--border);

@@ -178,7 +178,7 @@ async function updateTracking(token) {
     }
     if (res.status === 404) {
       clearInterval(timer);
-       if (localStorage.getItem('canteenxLastToken') === String(token)) {
+      if (localStorage.getItem('canteenxLastToken') === String(token)) {
         localStorage.removeItem('canteenxLastToken');
       }
       return showTrackingMessage('Order not found. Please check your token number.');
